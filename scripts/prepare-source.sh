@@ -32,6 +32,9 @@ cd "../sbcl-${version}"
 # Stage 1 goes beside the source tree: make.sh of SBCL walks the whole tree
 # (canonicalize-whitespace), and Debian's rules make stage1 unreadable
 sed -i 's#stage1#../stage1#g' debian/rules
+# Ubuntu links with LTO by default, which loses the assembly symbols of the
+# runtime (call_into_lisp)
+sed -i '1a export DEB_BUILD_MAINT_OPTIONS += optimize=-lto' debian/rules
 DEBEMAIL=${DEBEMAIL:-information@m-creations.com} \
 DEBFULLNAME=${DEBFULLNAME:-m-creations GmbH} \
   dch -b -v "2:${version}-0mc1" --distribution UNRELEASED --force-distribution \

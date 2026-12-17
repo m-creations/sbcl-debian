@@ -27,6 +27,9 @@ One change to Debian's packaging: stage 1 of the build goes beside the
 source tree (`../stage1` in `debian/rules`). Since stage 2 walks the
 whole tree (`tools-for-build/canonicalize-whitespace.lisp`), the
 unreadable `stage1` that Debian's rules leave inside it stops the build.
+And link-time optimisation is switched off (`optimize=-lto`): Ubuntu
+enables it by default, and it loses the symbols that the runtime of
+SBCL defines in assembly.
 
 When Debian's patches no longer apply to a newer release, the build
 fails at `uupdate`; the patch is then rebased or dropped by hand. SBCL
