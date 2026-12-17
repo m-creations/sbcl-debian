@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: © 2026 m-creations GmbH
+
+version = 1
+
+[[annotations]]
+path = ["UPSTREAM", "PACKAGING"]
+SPDX-FileCopyrightText = "2026 m-creations GmbH"
+SPDX-License-Identifier = "MIT"
