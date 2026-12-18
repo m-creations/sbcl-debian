@@ -10,7 +10,9 @@ on:
   push:
     branches: [main]
     tags: ['*']
+    paths-ignore: [Dockerfile, QLOT, README.md, .github/workflows/image.yml]
   pull_request:
+    paths-ignore: [Dockerfile, QLOT, README.md, .github/workflows/image.yml]
 
 # the reusable workflow attaches the packages to the release of a tag
 permissions:

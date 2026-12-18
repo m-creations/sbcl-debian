@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: © 2026 m-creations GmbH
 #
-# Daily: opens an issue when SBCL has a release newer than UPSTREAM,
-# unless one is still open.
+# Daily: opens an issue when SBCL has a release newer than UPSTREAM or
+# qlot one newer than QLOT, unless one is still open.
 
 name: "Upstream watch"
 on:
@@ -19,18 +19,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Compare with the newest SBCL release
+      - name: Compare with the newest SBCL and qlot releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
-          pinned=$(cat UPSTREAM)
-          newest=$(git ls-remote --tags https://github.com/sbcl/sbcl.git 'refs/tags/sbcl-*' |
-            sed -n 's|.*refs/tags/sbcl-\([0-9.]*\)$|\1|p' | sort -V | tail -1)
-          echo "pinned $pinned, newest $newest"
-          [ "$(printf '%s\n%s\n' "$pinned" "$newest" | sort -V | tail -1)" != "$pinned" ] || exit 0
-          title="SBCL $newest released"
-          open=$(gh issue list --state open --search "in:title \"$title\"" \
-                   --json title --jq "map(select(.title == \"$title\")) | length")
-          [ "$open" = 0 ] || exit 0
-          gh issue create --title "$title" --body "UPSTREAM names $pinned. Raise it to $newest, push, check the build, then tag."
+          # watch NAME FILE REPOSITORY TAG-PREFIX WHAT-TO-DO
+          watch() {
+            local pinned newest title open
+            pinned=$(cat "$2")
+            newest=$(git ls-remote --tags "$3" "refs/tags/$4*" |
+              sed -n "s|.*refs/tags/$4\([0-9.]*\)\$|\1|p" | sort -V | tail -1)
+            echo "$1: pinned $pinned, newest $newest"
+            [ "$(printf '%s\n%s\n' "$pinned" "$newest" | sort -V | tail -1)" != "$pinned" ] || return 0
+            title="$1 $newest released"
+            open=$(gh issue list --state open --search "in:title \"$title\"" \
+                     --json title --jq "map(select(.title == \"$title\")) | length")
+            [ "$open" = 0 ] || return 0
+            gh issue create --title "$title" --body "$2 names $pinned. Raise it to $newest, $5"
+          }
+          watch SBCL UPSTREAM https://github.com/sbcl/sbcl.git sbcl- \
+            'push, check the build, then tag.'
+          watch qlot QLOT https://github.com/fukamachi/qlot.git '' \
+            'push to main and check the image.'

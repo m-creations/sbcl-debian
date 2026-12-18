@@ -21,7 +21,7 @@ m-creations (https://github.com/m-creations/apt): suites `bookworm`,
 - The workflow builds the packages with SBCL's full test suite on every
   push and, on a tag, attaches them to the release.
 - A daily workflow opens an issue when SBCL has released a newer
-  version than `UPSTREAM`.
+  version than `UPSTREAM`, or qlot one newer than `QLOT`.
 
 One change to Debian's packaging: stage 1 of the build goes beside the
 source tree (`../stage1` in `debian/rules`). Since stage 2 walks the
@@ -36,6 +36,25 @@ fails at `uupdate`; the patch is then rebased or dropped by hand. SBCL
 2.6.11 does not build with Debian's rules: its list of known features
 lacks `:sb-linkable-runtime`, which the rules enable (fixed upstream
 after 2.6.11).
+
+## Image
+
+`ghcr.io/m-creations/sbcl:<UPSTREAM>-<QLOT>` (for example
+`2.6.10-1.8.7`) is Debian trixie with the `sbcl` package of the apt
+repository and [qlot](https://github.com/fukamachi/qlot) from its
+release archive, at the version in `QLOT`; amd64 only. The alias
+`ghcr.io/m-creations/sbcl:<UPSTREAM>` (`2.6.10`) points to the image
+with the newest qlot for that SBCL release, `latest` to the image
+pushed last. The apt
+source stays configured, so a derived image installs further packages
+of the repository with `apt-get install`.
+
+The workflow `image.yml` builds and tests the image on every push and
+daily. It pushes from `main` only a tag that does not exist yet, and
+only once the apt repository serves the release in `UPSTREAM`: after
+a release is tagged here, the daily run that follows the apt
+repository's publication pushes the new image. Raising `QLOT` and
+pushing to `main` publishes a new image right away.
 
 ## Licence
 

@@ -4,6 +4,6 @@
 version = 1
 
 [[annotations]]
-path = ["UPSTREAM", "PACKAGING"]
+path = ["UPSTREAM", "PACKAGING", "QLOT"]
 SPDX-FileCopyrightText = "2026 m-creations GmbH"
 SPDX-License-Identifier = "MIT"

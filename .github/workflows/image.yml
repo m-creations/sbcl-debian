@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: © 2026 m-creations GmbH
+#
+# Builds ghcr.io/<owner>/sbcl:<UPSTREAM>-<QLOT> from the packages that
+# apt.m-creations.net serves and tests it; the aliases <UPSTREAM> and
+# latest move along with it. Pushes from main when the
+# tag does not exist yet; a published tag is never rebuilt. Daily, so
+# that the image follows once the apt repository serves a new release.
+
+name: "Image"
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  schedule:
+    - cron: '47 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Decide
+        id: decide
+        env:
+          OWNER: ${{ github.repository_owner }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          sbcl=$(cat UPSTREAM) qlot=$(cat QLOT)
+          repo=ghcr.io/${OWNER,,}/sbcl
+          image=$repo:$sbcl-$qlot
+          printf '%s\n' "sbcl=$sbcl" "qlot=$qlot" "image=$image" \
+            "alias=$repo:$sbcl" "latest=$repo:latest" >> "$GITHUB_OUTPUT"
+          # the packages reach the apt repository only after a tag
+          # and the next run of its publish workflow
+          if ! curl -fsSL https://apt.m-creations.net/dists/trixie/main/binary-amd64/Packages |
+               grep -qx "Version: 2:$sbcl-.*"; then
+            echo "::notice::apt.m-creations.net does not serve SBCL $sbcl for trixie yet"
+            echo "build=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "build=true" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF" = refs/heads/main ] && [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+            if ! docker manifest inspect "$image" >/dev/null 2>&1; then
+              echo "push=true" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+          fi
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build
+        if: steps.decide.outputs.build == 'true'
+        run: |
+          docker build -t "${{ steps.decide.outputs.image }}" \
+            --build-arg SBCL_VERSION=${{ steps.decide.outputs.sbcl }} \
+            --build-arg QLOT_VERSION=${{ steps.decide.outputs.qlot }} .
+      - name: Test
+        if: steps.decide.outputs.build == 'true'
+        run: |
+          docker run --rm "${{ steps.decide.outputs.image }}" bash -ec '
+            cd "$(mktemp -d)"
+            echo "dist https://ql.m-creations.net/m-creations.txt" > qlfile
+            qlot install --quiet
+            qlot exec sbcl --non-interactive \
+              --eval "(ql:quickload :perfect-hash :silent t)" \
+              --eval "(assert (find-package :perfect-hash))"'
+      - name: Push
+        if: steps.decide.outputs.push == 'true'
+        run: |
+          docker push "${{ steps.decide.outputs.image }}"
+          # the aliases follow the newest qlot of this SBCL release and
+          # the newest image
+          for alias in "${{ steps.decide.outputs.alias }}" "${{ steps.decide.outputs.latest }}"; do
+            docker tag "${{ steps.decide.outputs.image }}" "$alias"
+            docker push "$alias"
+          done
